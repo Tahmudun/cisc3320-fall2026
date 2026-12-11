@@ -1,0 +1,83 @@
+CISC 3320 - Homework 3
+Scheduler Simulator
+Tahmudun Nabi
+
+Implementation:
+The simulator runs five scheduling algorithms on the same workload. Each
+algorithm uses the SimProcess class from Lecture 6 and starts with a fresh
+copy of the processes so that the previous run does not affect the next one.
+Each algorithm returns the PID, start time, and end time of each CPU segment.
+If no process is ready, the clock moves to the next arrival time. Context
+switching overhead is not included.
+
+Scheduling decisions:
+FCFS runs processes in the order they arrive. SJF chooses the shortest burst
+from the processes that have already arrived. Both are non-preemptive. Ties
+are broken by arrival time, then by the order in the input file.
+
+Round Robin uses a FIFO queue and a quantum of 4. If a process does not finish
+within its time slice, it goes to the back of the queue after any new arrivals.
+
+Priority scheduling is non-preemptive, and a smaller priority number means
+higher priority. To reduce starvation, the effective priority is calculated as
+base priority - (waiting time // 5). The ready list is checked each time the
+CPU becomes free. Ties are broken by arrival time, then input order.
+
+MLFQ uses three queues (Q0, Q1, Q2) with quanta of 4, 8, and 16. Processes start
+in Q0 and move down a queue if they use their entire quantum without finishing.
+At Q2 they stay in that queue. If a new process arrives in a higher queue, it
+can interrupt a lower-queue process, which keeps its remaining quantum and
+returns to the front of its queue. Every 50 time units, unfinished ready and
+running processes are moved back to Q0 and their quanta are reset, in queue
+order starting with Q0. I/O blocking and its reward are not simulated because
+the workload file only contains CPU burst times.
+
+Metrics:
+Turnaround time = completion time - arrival time
+Waiting time = turnaround time - burst time
+Response time = first start time - arrival time
+
+The average for each metric is calculated by adding the values for all
+processes and dividing by the number of processes.
+
+Test 1: Lecture workload (sample.csv):
+The four processes all arrive at time 0 and have burst times of 6, 2, 8, and 3.
+
+Algorithm       Avg Waiting    Avg Turnaround    Avg Response
+FCFS                   7.50             12.25            7.50
+SJF                    4.50              9.25            4.50
+Round Robin            8.50             13.25            5.00
+Priority               9.00             13.75            9.00
+MLFQ                   8.50             13.25            5.00
+
+These results match the comparison table in Lecture 6. SJF has the lowest
+average waiting time because the shorter processes are able to finish first.
+Round Robin has a higher average waiting time but a lower average response
+time than FCFS.
+
+Test 2: Additional workload (custom.csv):
+This workload has different arrival times, one long process with a burst of
+58, and a process that arrives after the CPU becomes idle.
+
+Algorithm       Avg Waiting    Avg Turnaround    Avg Response
+FCFS                  30.40             45.60           30.40
+SJF                   30.20             45.40           30.20
+Round Robin            5.60             20.80            1.20
+Priority              30.20             45.40           30.20
+MLFQ                   4.80             20.00            0.40
+
+FCFS, SJF, and Priority all have high waiting times because they cannot
+interrupt P1 once it starts. Aging allows P2 to run before P4 in Priority
+scheduling, even though P4 has a higher original priority. MLFQ interrupts
+P1 when P4 arrives at time 25 and boosts priorities at time 50.
+
+MLFQ performs best on this workload, with an average waiting time of 4.80
+and an average response time of 0.40. The results show that the algorithm
+that works best depends on the workload being scheduled.
+
+Commands used for testing:
+python3 simulator.py --workload sample.csv --compare
+python3 simulator.py --workload custom.csv --compare
+
+Both commands print the full schedules and per-process metrics as well as
+the comparison tables above.
