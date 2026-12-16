@@ -17,7 +17,7 @@ next_job_id = 1
 
 def reap_jobs(signum=None, frame=None):
     # Only reap background jobs, since foreground jobs have their own wait.
-    for job in jobs.values():
+    for job in list(jobs.values()):
         if job.background and job.status != "Done":
             while True:
                 try:
@@ -133,6 +133,24 @@ def execute(args, background):
     else:
         os.waitpid(pid, 0)
 
+def cleanup_jobs():
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    reap_jobs()
+
+    for job in jobs.values():
+        if job.status != "Done":
+            try:
+                os.kill(job.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+            try:
+                os.waitpid(job.pid, 0)
+            except ChildProcessError:
+                pass
+
+    jobs.clear()
+
 
 def main():
     signal.signal(signal.SIGCHLD, reap_jobs)
@@ -179,7 +197,7 @@ def main():
             kill_job(args)
         else:
             execute(args, background)
-    reap_jobs()
+    cleanup_jobs()
 
 
 if __name__ == "__main__":
