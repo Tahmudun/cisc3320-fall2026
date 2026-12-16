@@ -75,6 +75,21 @@ def foreground(args):
         pass
     del jobs[job_id]
 
+def background_job(args):
+    job_id = get_job_id(args)
+    if job_id is None:
+        return
+
+    job = jobs[job_id]
+
+    try:
+        os.kill(job.pid, signal.SIGCONT)
+        job.background = True
+        job.status = "Running"
+        print(f"[{job_id}] {job.command}")
+    except ProcessLookupError:
+        print("myshell: process no longer exists")
+
 
 def kill_job(args):
     job_id = get_job_id(args)
@@ -155,6 +170,11 @@ def main():
             show_jobs()
         elif args[0] == "fg":
             foreground(args)
+        elif args[0] == "bg":
+            background_job(args)
+        elif args[0] == "help":
+            print("Built-in commands:")
+            print("cd, exit, jobs, fg, bg, kill, help")
         elif args[0] == "kill":
             kill_job(args)
         else:
