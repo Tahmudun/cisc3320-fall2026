@@ -4,6 +4,7 @@ import subprocess
 import threading
 import time
 from job_queue import JobQueue
+from memory import allocator
 
 
 class ScheduledJob:
@@ -18,6 +19,7 @@ class ScheduledJob:
         self.slices = 0
         self.returncode = None
         self.error = None
+        self.memory_address = None
 
 
 class Scheduler:
@@ -61,6 +63,11 @@ class Scheduler:
                 print(f"[{self.policy.upper()}] running job {job.job_id}", flush=True)
                 try:
                     if job.process is None:
+                        # Simulated allocation, not actual process RSS.
+                        job.memory_address = allocator.allocate(64, f'job {job.job_id}')
+                        if job.memory_address is None:
+                            raise ValueError('Insufficient toy memory')
+                        print(f'Memory: job {job.job_id} allocated 64 units at {job.memory_address}', flush=True)
                         job.process = subprocess.Popen(
                             job.args, stdin=subprocess.DEVNULL,
                             start_new_session=True)
@@ -95,6 +102,9 @@ class Scheduler:
                             pass
                         job.returncode = job.process.wait()
 
+                if job.memory_address is not None:
+                    allocator.free(job.memory_address)
+                    print(f'Memory: job {job.job_id} released its block', flush=True)
                 job.turnaround = time.monotonic() - job.arrival
                 self.completed.append(job)
                 remaining -= 1

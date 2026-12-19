@@ -2,6 +2,7 @@ import os
 import shlex
 import signal
 from scheduler import handle_command
+from memory import handle_memory
 
 
 class Job:
@@ -195,8 +196,11 @@ def main():
             print("Built-in commands:")
             print("cd, exit, jobs, fg, bg, kill, help")
             print("submit, queue, policy, run, stats")
+            print("memstat, alloc, free, memmap")
         elif args[0] == "kill":
             kill_job(args)
+        elif handle_memory(args):
+            pass
         elif handle_command(args):
             pass
         else:
