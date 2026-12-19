@@ -1,6 +1,7 @@
 import os
 import shlex
 import signal
+from scheduler import handle_command
 
 
 class Job:
@@ -193,8 +194,11 @@ def main():
         elif args[0] == "help":
             print("Built-in commands:")
             print("cd, exit, jobs, fg, bg, kill, help")
+            print("submit, queue, policy, run, stats")
         elif args[0] == "kill":
             kill_job(args)
+        elif handle_command(args):
+            pass
         else:
             execute(args, background)
     cleanup_jobs()
