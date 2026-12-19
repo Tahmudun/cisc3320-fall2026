@@ -1,8 +1,9 @@
 import os
 import shlex
 import signal
-from scheduler import handle_command
+from scheduler import handle_command, scheduler
 from memory import handle_memory
+from storage import storage
 
 
 class Job:
@@ -169,6 +170,9 @@ def main():
             continue
         if not args:
             continue
+        if args[0] != "history":
+            storage.record_history(line)
+        args = storage.expand_alias(args)
         background = args[-1] == "&" and line.endswith("&") and not line.endswith("\\&")
         if background:
             args.pop()
@@ -197,8 +201,16 @@ def main():
             print("cd, exit, jobs, fg, bg, kill, help")
             print("submit, queue, policy, run, stats")
             print("memstat, alloc, free, memmap")
+            print("fs, fsstat, history, alias, unalias, joblogs")
         elif args[0] == "kill":
             kill_job(args)
+        elif storage.handle(args):
+            pass
+        elif args[0] == "run":
+            had_jobs = bool(scheduler.pending)
+            handle_command(args)
+            if had_jobs:
+                storage.record_jobs(scheduler.completed)
         elif handle_memory(args):
             pass
         elif handle_command(args):
