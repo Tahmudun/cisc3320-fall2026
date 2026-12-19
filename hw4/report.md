@@ -4,25 +4,27 @@ Tahmudun Nabi
 
 ## Design
 
-The buffer is a fixed-size circular queue. In the threaded version, the workers share ordinary Python lists. In the multiprocessing version, the buffer and its read position, write position and size are stored in shared arrays because processes do not share ordinary Python variables.
+I used a fixed-size circular buffer for both versions. With threading, the workers can share regular Python lists. With multiprocessing, I had to use shared arrays for the buffer and its positions and size since processes have separate memory.
 
-Both versions use a condition variable to protect the buffer. When a producer sees that the buffer is full, it waits and releases the lock. A consumer removes an item and notifies the waiting workers so a producer can try again. The opposite happens when a consumer finds an empty buffer. The checks use while loops because another worker might change the buffer before the waiting worker gets the lock back. Processing the items happens outside the buffer's critical section so the other workers can continue.
+I used a condition variable to handle synchronization. If the buffer is full, the producer waits until a consumer removes something. If the buffer is empty, the consumer waits until a producer adds something. The condition releases the lock while a worker is waiting. I used while loops for these checks because the buffer might change again before the worker gets the lock back. The consumer does its work outside the critical section so it doesn't hold up the other workers.
 
-Each item has a unique ID. After the producers finish, the main program adds one sentinel for each consumer. When a consumer receives a sentinel, it exits. The main program joins all the workers and checks that every item was consumed exactly once and that the buffer is empty.
+Once all the producers are done, the main program adds one stop item for each consumer. The consumers exit when they receive a stop item, and the main program waits for all of them to finish using join(). Each normal item has its own ID, which makes it possible to check that nothing was lost or consumed twice.
 
 ## Testing
 
-Both versions passed a test with one producer, one consumer and a buffer capacity of one. They also passed 20 consecutive tests each with three producers, three consumers and a buffer capacity alternating between one and two. Small random delays were used to vary the order of execution. Each of these runs consumed all 30 items exactly once and ended with an empty buffer. All worker processes were joined.
+The test script checks both versions with one producer, one consumer and a buffer size of one. It then runs each version 20 times with three producers and three consumers, alternating between buffer sizes of one and two. The small buffers and random delays help test what happens when workers have to wait. The tests check that all items are consumed exactly once, the buffer ends up empty and the program finishes without hanging.
 
 ## Performance comparison
 
-The benchmark used three producers, three consumers, 30 items per producer and a buffer capacity of two for both versions. Individual item logs were disabled during timing. Each workload was run three times using time.perf_counter(), and the median time was recorded. The measurements below were taken in a Linux x86-64 test environment running Python 3.13.5.
+For the comparison, I used three producers and three consumers with 30 items per producer and a buffer size of two. I timed each version three times for both workloads using time.perf_counter() and took the median. These are the results from my Debian container (Linux x86_64, Python 3.13.5).
 
 | Workload | Threading | Multiprocessing |
 | --- | ---: | ---: |
-| Simulated I/O | 0.095547 s | 0.113954 s |
-| CPU-bound arithmetic | 0.544357 s | 0.209609 s |
+| I/O-bound | 0.104 s | 0.116 s |
+| CPU-bound | 1.583 s | 0.589 s |
 
-The threaded version was slightly faster for the simulated I/O workload. Threads can make progress while other threads are sleeping, and they have less startup overhead than separate processes. For the CPU-bound workload, multiprocessing was faster because each process has its own Python interpreter and GIL. The threaded version cannot execute Python bytecode in multiple threads at the same time under the usual GIL-enabled interpreter. In this test, multiprocessing took less than half the time for the CPU-bound workload.
+For the I/O-bound workload, threading was faster in this test. Threads work well for I/O because the other threads can run while one is waiting. They also have less startup overhead than processes.
 
-Overall, threads were simpler to share data between and worked well for the I/O workload. Processes required explicit shared memory but performed better for the CPU-heavy work. The exact times can change depending on the machine and the number of available CPU cores.
+For the CPU-bound workload, multiprocessing was faster in this test. The main difference for CPU-bound work is the GIL. Threads in the same Python interpreter can't all execute Python bytecode at once, but separate processes have their own interpreters and can run on different CPU cores. Processes still have extra overhead, so the actual speedup depends on the workload and the machine.
+
+Overall, threading was simpler when it came to sharing the buffer. Multiprocessing took a little more setup but can take better advantage of multiple CPU cores for heavier work.
